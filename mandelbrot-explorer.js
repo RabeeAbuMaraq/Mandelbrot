@@ -18,9 +18,22 @@ class MandelbrotExplorer {
             this.setupWebGL();
         }
         
-        // Always initialize 2D context as fallback
-        if (!this.ctx) {
-            this.ctx = this.canvas.getContext('2d');
+        this.cpuCanvas = this.canvas;
+        if (this.useWebGL) {
+            // A canvas can hold only one rendering context. Keep the input surface
+            // in place, and overlay a separate surface when workers render a frame.
+            this.cpuCanvas = document.createElement('canvas');
+            this.cpuCanvas.hidden = true;
+            this.cpuCanvas.setAttribute('aria-hidden', 'true');
+            Object.assign(this.cpuCanvas.style, {
+                position: 'fixed',
+                inset: '0',
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none'
+            });
+            this.canvas.after(this.cpuCanvas);
+            this.ctx = this.cpuCanvas.getContext('2d');
         }
         
         // View parameters
@@ -332,6 +345,10 @@ class MandelbrotExplorer {
             const quality = this.qualitySettings[this.currentQuality];
             this.canvas.width = window.innerWidth * quality.scale;
             this.canvas.height = window.innerHeight * quality.scale;
+            if (this.cpuCanvas !== this.canvas) {
+                this.cpuCanvas.width = this.canvas.width;
+                this.cpuCanvas.height = this.canvas.height;
+            }
             this.canvas.style.width = window.innerWidth + 'px';
             this.canvas.style.height = window.innerHeight + 'px';
             
@@ -501,6 +518,7 @@ class MandelbrotExplorer {
     }
     
     render() {
+        if (this.cpuCanvas !== this.canvas) this.cpuCanvas.hidden = this.shouldUseGPU();
         if (this.shouldUseGPU()) {
             this.renderWebGL();
         } else {
@@ -628,7 +646,9 @@ class MandelbrotExplorer {
         }
         
         // Draw to canvas
-        this.ctx.putImageData(imageData, 0, 0);
+        if (!this.shouldUseGPU() && width === this.cpuCanvas.width && height === this.cpuCanvas.height) {
+            this.ctx.putImageData(imageData, 0, 0);
+        }
         
         // Hide progress
         this.hideLoading();
@@ -736,7 +756,7 @@ class MandelbrotExplorer {
         if (this.shouldUseGPU()) this.renderWebGL();
         const link = document.createElement('a');
         link.download = `mandelbrot-${Date.now()}.png`;
-        link.href = this.canvas.toDataURL();
+        link.href = (this.shouldUseGPU() ? this.canvas : this.cpuCanvas).toDataURL();
         link.click();
     }
     
