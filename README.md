@@ -2,6 +2,8 @@
 
 A browser tool for exploring the boundary of the Mandelbrot set. The explorer draws with WebGL and has a worker-based CPU renderer for browsers where WebGL is unavailable. The interface lets you pan, zoom, switch palettes and save a PNG.
 
+[Open the live explorer](https://rabeeabumaraq.github.io/Mandelbrot/)
+
 ## Run locally
 
 The explorer is a static page. From the repository root, start a local server so the browser can load the worker script.
@@ -27,7 +29,7 @@ Very deep zooms are limited by floating-point precision. A useful follow-up is a
 Use Node.js 20 or later for the test runner. The static explorer itself has no runtime package dependencies.
 
 ```sh
-npm install
+npm ci
 npx playwright install chromium
 npm test
 ```
