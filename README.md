@@ -22,4 +22,16 @@ For each pixel, the renderer maps the screen position to a complex number and it
 
 Very deep zooms are limited by floating-point precision. A useful follow-up is a repeatable comparison of both renderers at the same coordinates and iteration limit.
 
+## Browser regression tests
+
+Use Node.js 20 or later for the test runner. The static explorer itself has no runtime package dependencies.
+
+```sh
+npm install
+npx playwright install chromium
+npm test
+```
+
+The tests start a loopback server and exercise WebGL, forced CPU fallback, palette changes, PNG export, deep-zoom renderer switching, and resize while a CPU render is queued.
+
 See [License](LICENSE) for the MIT terms and [my portfolio archive](https://rabee.me/archive/) for the project context.

@@ -7,7 +7,7 @@
     "start": "npx serve .",
     "dev": "npx serve . -l 3000",
     "build": "echo 'No build process needed - pure vanilla JavaScript!'",
-    "test": "echo 'No tests specified'",
+    "test": "node --test tests/browser.test.cjs",
     "lint": "echo 'No linting configured'",
     "serve": "npx serve . -s"
   },
@@ -39,10 +39,11 @@
   },
   "homepage": "https://github.com/rabeeabumaraq/mandelbrot#readme",
   "devDependencies": {
-    "serve": "^14.2.1"
+    "serve": "^14.2.1",
+    "playwright": "1.65.1"
   },
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=20"
   },
   "browserslist": [
     "> 1%",
