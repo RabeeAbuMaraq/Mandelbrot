@@ -61,6 +61,7 @@ class MandelbrotExplorer {
         
         // Interaction state
         this.isDragging = false;
+        this.touchGesture = null;
         this.lastMouseX = 0;
         this.lastMouseY = 0;
         this.isRendering = false;
@@ -371,12 +372,13 @@ class MandelbrotExplorer {
         this.canvas.addEventListener('mouseleave', () => this.handleMouseUp());
         
         // Wheel events
-        this.canvas.addEventListener('wheel', (e) => this.handleWheel(e));
+        this.canvas.addEventListener('wheel', (e) => this.handleWheel(e), {passive: false});
         
         // Touch events
-        this.canvas.addEventListener('touchstart', (e) => this.handleTouchStart(e));
-        this.canvas.addEventListener('touchmove', (e) => this.handleTouchMove(e));
-        this.canvas.addEventListener('touchend', () => this.handleTouchEnd());
+        this.canvas.addEventListener('touchstart', (e) => this.handleTouchStart(e), {passive: false});
+        this.canvas.addEventListener('touchmove', (e) => this.handleTouchMove(e), {passive: false});
+        this.canvas.addEventListener('touchend', e => this.handleTouchEnd(e));
+        this.canvas.addEventListener('touchcancel', () => { this.touchGesture = null; });
         
         // Color scheme buttons
         document.querySelectorAll('.theme-btn').forEach(btn => {
@@ -450,8 +452,9 @@ class MandelbrotExplorer {
             const deltaX = e.clientX - this.lastMouseX;
             const deltaY = e.clientY - this.lastMouseY;
             
-            this.centerX -= deltaX / (this.zoom * this.canvas.width / 4);
-            this.centerY += deltaY / (this.zoom * this.canvas.height / 4);
+            const scale = this.zoom * this.canvas.getBoundingClientRect().height / 2;
+            this.centerX -= deltaX / scale;
+            this.centerY += deltaY / scale;
             
             this.lastMouseX = e.clientX;
             this.lastMouseY = e.clientY;
@@ -465,53 +468,56 @@ class MandelbrotExplorer {
         this.canvas.style.cursor = 'crosshair';
     }
     
-    handleWheel(e) {
-        e.preventDefault();
-        
-        const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
-        const mouseX = e.clientX;
-        const mouseY = e.clientY;
-        
-        const complexX = (mouseX - this.canvas.width / 2) / (this.zoom * this.canvas.width / 4) + this.centerX;
-        const complexY = this.centerY - (mouseY - this.canvas.height / 2) / (this.zoom * this.canvas.height / 4);
-        
-        this.zoom *= zoomFactor;
-        
-        this.centerX = complexX - (mouseX - this.canvas.width / 2) / (this.zoom * this.canvas.width / 4);
-        this.centerY = complexY + (mouseY - this.canvas.height / 2) / (this.zoom * this.canvas.height / 4);
-        
+    zoomBetween(previous, current, factor) {
+        const rect = this.canvas.getBoundingClientRect();
+        const oldScale = this.zoom * rect.height / 2;
+        const midX = rect.left + rect.width / 2;
+        const midY = rect.top + rect.height / 2;
+        const anchorX = this.centerX + (previous.x - midX) / oldScale;
+        const anchorY = this.centerY - (previous.y - midY) / oldScale;
+        this.zoom = Math.min(1e16, Math.max(1e-6, this.zoom * factor));
+        const scale = this.zoom * rect.height / 2;
+        this.centerX = anchorX - (current.x - midX) / scale;
+        this.centerY = anchorY + (current.y - midY) / scale;
         this.render();
     }
-    
+
+    handleWheel(e) {
+        e.preventDefault();
+        const position = {x: e.clientX, y: e.clientY};
+        this.zoomBetween(position, position, e.deltaY > 0 ? 0.9 : 1.1);
+    }
+
+    touchPosition(touches) {
+        if (touches.length === 0 || touches.length > 2) return null;
+        const first = touches[0];
+        if (touches.length === 1) return {x: first.clientX, y: first.clientY, span: null};
+        const second = touches[1];
+        return {
+            x: (first.clientX + second.clientX) / 2,
+            y: (first.clientY + second.clientY) / 2,
+            span: Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY))
+        };
+    }
+
     handleTouchStart(e) {
         e.preventDefault();
-        if (e.touches.length === 1) {
-            this.isDragging = true;
-            this.lastMouseX = e.touches[0].clientX;
-            this.lastMouseY = e.touches[0].clientY;
-        }
+        this.touchGesture = this.touchPosition(e.touches);
     }
-    
+
     handleTouchMove(e) {
         e.preventDefault();
-        if (e.touches.length === 1 && this.isDragging) {
-            const deltaX = e.touches[0].clientX - this.lastMouseX;
-            const deltaY = e.touches[0].clientY - this.lastMouseY;
-            
-            this.centerX -= deltaX / (this.zoom * this.canvas.width / 4);
-            this.centerY += deltaY / (this.zoom * this.canvas.height / 4);
-            
-            this.lastMouseX = e.touches[0].clientX;
-            this.lastMouseY = e.touches[0].clientY;
-            
-            this.render();
-        }
+        const previous = this.touchGesture;
+        const current = this.touchPosition(e.touches);
+        this.touchGesture = current;
+        if (!previous || !current || (previous.span === null) !== (current.span === null)) return;
+        this.zoomBetween(previous, current, current.span === null ? 1 : current.span / previous.span);
     }
-    
-    handleTouchEnd() {
-        this.isDragging = false;
+
+    handleTouchEnd(e) {
+        this.touchGesture = this.touchPosition(e.touches);
     }
-    
+
     shouldUseGPU() {
         const maxGPUZoom = 1e14;
         return this.useWebGL && this.zoom < maxGPUZoom;
@@ -615,7 +621,7 @@ class MandelbrotExplorer {
                         maxIterations: iterations,
                         colorScheme: this.colorScheme,
                         smoothing: this.smoothing,
-                        antialiasing: false
+                        antialiasing: this.antialiasing
                     }
                 });
             });
@@ -742,6 +748,7 @@ class MandelbrotExplorer {
     
     toggleAntialiasing() {
         this.antialiasing = !this.antialiasing;
+        document.getElementById('antialiasing-btn').setAttribute('aria-pressed', String(this.antialiasing));
         this.render();
     }
     

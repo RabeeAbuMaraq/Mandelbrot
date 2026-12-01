@@ -89,6 +89,40 @@ for (const mode of ['WebGL', 'CPU']) {
             });
             assert.equal(await page.evaluate(() => testExplorer.zoom), 0.85);
         }
+        const gesture = await page.evaluate(() => {
+            const explorer = testExplorer;
+            explorer.reset();
+            const rect = explorer.canvas.getBoundingClientRect();
+            const point = (x, y) => [
+                explorer.centerX + (x - rect.left - rect.width / 2) / (explorer.zoom * rect.height / 2),
+                explorer.centerY - (y - rect.top - rect.height / 2) / (explorer.zoom * rect.height / 2)
+            ];
+            function touch(type, coordinates) {
+                const event = new Event(type, {cancelable: true});
+                Object.defineProperty(event, 'touches', {
+                    value: coordinates.map(([clientX, clientY]) => ({clientX, clientY}))
+                });
+                explorer.canvas.dispatchEvent(event);
+                return event.defaultPrevented;
+            }
+            const beforeWheel = point(350, 180);
+            explorer.canvas.dispatchEvent(new WheelEvent('wheel', {clientX: 350, clientY: 180, deltaY: -10, cancelable: true}));
+            const afterWheel = point(350, 180);
+            const beforePinch = point(220, 160);
+            const zoomBeforePinch = explorer.zoom;
+            const stoppedScrolling = touch('touchstart', [[180, 160], [260, 160]]) &&
+                touch('touchmove', [[160, 170], [280, 170]]);
+            const afterPinch = point(220, 170);
+            return {beforeWheel, afterWheel, beforePinch, afterPinch, ratio: explorer.zoom / zoomBeforePinch, stoppedScrolling};
+        });
+        for (const [before, after] of [[gesture.beforeWheel, gesture.afterWheel], [gesture.beforePinch, gesture.afterPinch]]) {
+            assert.ok(before.every((coordinate, axis) => Math.abs(coordinate - after[axis]) < 1e-10));
+        }
+        assert.equal(gesture.ratio, 1.5);
+        assert.equal(gesture.stoppedScrolling, true);
+        await page.keyboard.press('a');
+        assert.equal(await page.locator('#antialiasing-btn').getAttribute('aria-pressed'), 'true');
+        await page.waitForFunction(() => !testExplorer.isRendering && !testExplorer.pendingCPURender);
         assert.deepEqual(errors, []);
     });
 }

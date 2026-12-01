@@ -12,7 +12,7 @@ The explorer is a static page. From the repository root, start a local server so
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [localhost:8000](http://localhost:8000). Drag to pan, scroll to zoom, and press **R** to reset. Press **1–6** to change the palette or **D** to download the current view.
+Open [localhost:8000](http://localhost:8000). Drag to pan, scroll or pinch to zoom, and press **R** to reset. Press **1–6** to change the palette or **D** to download the current view.
 
 ## How the rendering works
 
@@ -34,6 +34,6 @@ npx playwright install chromium
 npm test
 ```
 
-The tests start a loopback server and exercise WebGL, forced CPU fallback, palette changes, PNG export, deep-zoom renderer switching, and resize while a CPU render is queued.
+The tests start a loopback server and exercise WebGL, forced CPU fallback, palette changes, PNG export, deep-zoom renderer switching, pointer-anchored zoom, and resize while a CPU render is queued. Press **A** to toggle anti-aliasing for the worker renderer.
 
 See [License](LICENSE) for the MIT terms and [my portfolio archive](https://rabee.me/archive/) for the project context.
