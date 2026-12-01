@@ -51,9 +51,10 @@ class MandelbrotExplorer {
         this.lastMouseX = 0;
         this.lastMouseY = 0;
         this.isRendering = false;
+        this.pendingCPURender = false;
         
         // Web Workers for CPU rendering
-        this.numWorkers = navigator.hardwareConcurrency || 4;
+        this.numWorkers = Math.min(navigator.hardwareConcurrency || 4, 8);
         this.workers = [];
         this.initWorkers();
         
@@ -534,7 +535,10 @@ class MandelbrotExplorer {
     }
     
     async renderCPU() {
-        if (this.isRendering) return;
+        if (this.isRendering) {
+            this.pendingCPURender = true;
+            return;
+        }
         this.isRendering = true;
         
         this.showLoading();
@@ -589,7 +593,7 @@ class MandelbrotExplorer {
                         height: height,
                         centerX: this.centerX,
                         centerY: this.centerY,
-                        zoom: this.zoom * 200,
+                        zoom: this.zoom,
                         maxIterations: iterations,
                         colorScheme: this.colorScheme,
                         smoothing: this.smoothing,
@@ -633,6 +637,10 @@ class MandelbrotExplorer {
         const endTime = performance.now();
         console.log('CPU Render complete in:', Math.round(endTime - startTime), 'ms');
         this.updateUI();
+        if (this.pendingCPURender) {
+            this.pendingCPURender = false;
+            this.render();
+        }
     }
     
     simpleCPURender() {
@@ -649,8 +657,8 @@ class MandelbrotExplorer {
         
         for (let y = 0; y < height; y += 1) {
             for (let x = 0; x < width; x += 1) {
-                const cX = (x - width / 2) / (this.zoom * width / 4) + this.centerX;
-                const cY = this.centerY - (y - height / 2) / (this.zoom * height / 4);
+                const cX = (x - width / 2) / (this.zoom * height / 2) + this.centerX;
+                const cY = this.centerY - (y - height / 2) / (this.zoom * height / 2);
                 
                 let zx = 0, zy = 0;
                 let iter = 0;
@@ -725,6 +733,7 @@ class MandelbrotExplorer {
     }
     
     download() {
+        if (this.shouldUseGPU()) this.renderWebGL();
         const link = document.createElement('a');
         link.download = `mandelbrot-${Date.now()}.png`;
         link.href = this.canvas.toDataURL();

@@ -107,7 +107,9 @@ function calculateMandelbrot(params) {
         smoothing, antialiasing
     } = params;
     
-    const imageData = new Uint8ClampedArray(width * height * 4);
+    const regionWidth = endX - startX;
+    const imageData = new Uint8ClampedArray(regionWidth * (endY - startY) * 4);
+    const pixelsPerUnit = zoom * height / 2;
     const samples = antialiasing ? 4 : 1;
     const sampleOffsets = antialiasing ? 
         [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]] :
@@ -121,8 +123,8 @@ function calculateMandelbrot(params) {
                 const [ox, oy] = sampleOffsets[sample];
                 
                 // Convert pixel to complex coordinates
-                const x = (px + ox - width / 2) / (zoom * width / 4) + centerX;
-                const y = -(py + oy - height / 2) / (zoom * height / 4) + centerY;
+                const x = (px + ox - width / 2) / pixelsPerUnit + centerX;
+                const y = -(py + oy - height / 2) / pixelsPerUnit + centerY;
                 
                 // Cardioid optimization
                 const q = (x - 0.25) * (x - 0.25) + y * y;
@@ -169,7 +171,7 @@ function calculateMandelbrot(params) {
             }
             
             // Average samples
-            const idx = (py * width + px) * 4;
+            const idx = ((py - startY) * regionWidth + px - startX) * 4;
             imageData[idx] = totalR / samples;
             imageData[idx + 1] = totalG / samples;
             imageData[idx + 2] = totalB / samples;
